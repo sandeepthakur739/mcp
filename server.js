@@ -56,7 +56,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 // SSE ट्रांसपोर्ट सेटअप (Render पर चलाने के लिए)
 let transport;
 
-app.get('/sse', async (req, res) => {
+app.all('/sse', async (req, res) => {
   transport = new SSEServerTransport('/messages', res);
   await server.connect(transport);
 });
