@@ -1,6 +1,9 @@
+import express from 'express';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+
+const app = express();
 
 // सर्वर इंस्टेंस तैयार करें
 const server = new Server(
@@ -50,14 +53,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   throw new Error(`Tool not found: ${request.params.name}`);
 });
 
-// स्टेडियो ट्रांसपोर्ट से कनेक्ट करके सर्वर शुरू करें
-async function run() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-  console.error('MCP Server is running...');
-}
+// SSE ट्रांसपोर्ट सेटअप (Render पर चलाने के लिए)
+let transport;
 
-run().catch((error) => {
-  console.error('Error running server:', error);
-  process.exit(1);
+app.get('/sse', async (req, res) => {
+  transport = new SSEServerTransport('/messages', res);
+  await server.connect(transport);
+});
+
+app.post('/messages', async (req, res) => {
+  if (transport) {
+    await transport.handlePostMessage(req, res);
+  } else {
+    res.status(400).send('No active transport connection');
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`MCP Server is running on port ${PORT}`);
 });
