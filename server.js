@@ -1,0 +1,62 @@
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+
+// सर्वर इंस्टेंस तैयार करें
+const server = new Server(
+  {
+    name: 'my-mcp-server',
+    version: '1.0.0',
+  },
+  {
+    capabilities: {
+      tools: {},
+    },
+  }
+);
+
+// क्लाइंट के पूछने पर उपलब्ध टूल्स की सूची दें
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  return {
+    tools: [
+      {
+        name: 'greet',
+        description: 'एक दोस्ताना स्वागत संदेश देता है',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'व्यक्ति का नाम' },
+          },
+          required: ['name'],
+        },
+      },
+    ],
+  };
+});
+
+// टूल कॉल होने पर उसे प्रोसेस करें
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  if (request.params.name === 'greet') {
+    const name = String(request.params.arguments?.name || 'मित्र');
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `नमस्ते, ${name}! MCP सर्वर सही से काम कर रहा है।`,
+        },
+      ],
+    };
+  }
+  throw new Error(`Tool not found: ${request.params.name}`);
+});
+
+// स्टेडियो ट्रांसपोर्ट से कनेक्ट करके सर्वर शुरू करें
+async function run() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error('MCP Server is running...');
+}
+
+run().catch((error) => {
+  console.error('Error running server:', error);
+  process.exit(1);
+});
